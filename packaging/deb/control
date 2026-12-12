@@ -1,0 +1,10 @@
+Package: ssh-watch
+Version: 1.0.0
+Section: admin
+Priority: optional
+Architecture: all
+Depends: python3 (>= 3.8), python3-tk, systemd, openssh-server
+Maintainer: SSH Watch Contributors <root@localhost>
+Description: Lightweight SSH security monitor for Linux desktops
+ Shows failed SSH attempts, successful sign-ins, Fail2ban bans,
+ active sessions, and unapproved SSH key fingerprints.

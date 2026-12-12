@@ -1,0 +1,7 @@
+{
+  "window_hours": 24,
+  "approved_users": [],
+  "approved_key_fingerprints": [],
+  "allow_password_logins": false,
+  "max_successful_events": 1000
+}

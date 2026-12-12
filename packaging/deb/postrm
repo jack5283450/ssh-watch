@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = remove ]; then
+    systemctl disable ssh-watch.timer 2>/dev/null || true
+fi
+if [ "$1" = purge ]; then
+    rm -rf /etc/ssh-watch /var/lib/ssh-watch
+fi
+systemctl daemon-reload

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=SSH Watch
+Comment=Show SSH attacks and suspicious successful sign-ins
+Exec=/usr/local/bin/ssh-watch
+Icon=utilities-system-monitor
+Terminal=false
+Categories=System;Monitor;Security;
+Keywords=SSH;Fail2ban;Security;

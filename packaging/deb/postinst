@@ -1,0 +1,56 @@
+#!/bin/sh
+set -e
+
+if [ ! -e /etc/ssh-watch/config.json ]; then
+    TARGET_USER=${SSH_WATCH_TARGET_USER:-${SUDO_USER:-}}
+    if [ -z "$TARGET_USER" ] && [ -n "${PKEXEC_UID:-}" ]; then
+        TARGET_USER=$(getent passwd "$PKEXEC_UID" | cut -d: -f1)
+    fi
+    if [ -z "$TARGET_USER" ]; then
+        for session in $(loginctl list-sessions --no-legend 2>/dev/null | awk '$6 == "active" {print $1}'); do
+            type=$(loginctl show-session "$session" -p Type --value 2>/dev/null || true)
+            if [ "$type" = x11 ] || [ "$type" = wayland ]; then
+                TARGET_USER=$(loginctl show-session "$session" -p Name --value)
+                break
+            fi
+        done
+    fi
+
+    USER_HOME=""
+    FINGERPRINTS=""
+    if [ -n "$TARGET_USER" ]; then
+        USER_HOME=$(getent passwd "$TARGET_USER" | cut -d: -f6 || true)
+        if [ -n "$USER_HOME" ] && [ -r "$USER_HOME/.ssh/authorized_keys" ]; then
+            FINGERPRINTS=$(ssh-keygen -lf "$USER_HOME/.ssh/authorized_keys" 2>/dev/null | awk '{print $2}')
+        fi
+    fi
+    TARGET_USER="$TARGET_USER" FINGERPRINTS="$FINGERPRINTS" python3 - <<'PY'
+import json
+import os
+
+with open("/usr/share/ssh-watch/config.example.json", encoding="utf-8") as handle:
+    config = json.load(handle)
+user = os.environ["TARGET_USER"]
+config["approved_users"] = [user] if user else []
+config["approved_key_fingerprints"] = os.environ["FINGERPRINTS"].split()
+with open("/etc/ssh-watch/config.json", "w", encoding="utf-8") as handle:
+    json.dump(config, handle, indent=2)
+    handle.write("\n")
+PY
+    chmod 0644 /etc/ssh-watch/config.json
+    set -- $FINGERPRINTS
+    echo "Trusted user: ${TARGET_USER:-not detected}"
+    echo "Trusted SSH keys: $#"
+fi
+
+printf 'LogLevel VERBOSE\n' > /etc/ssh/sshd_config.d/50-ssh-watch.conf
+if /usr/sbin/sshd -t; then
+    systemctl reload ssh 2>/dev/null || true
+else
+    echo "SSH configuration validation failed. SSH was not reloaded." >&2
+fi
+
+systemctl daemon-reload
+systemctl enable ssh-watch.timer
+systemctl restart ssh-watch.timer
+systemctl start ssh-watch.service
